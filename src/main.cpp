@@ -227,6 +227,8 @@ extern "C" {
 #include "guiengine/dialog_queue.hpp"
 #include "guiengine/message_queue.hpp"
 #include "input/device_manager.hpp"
+#include "input/exercise_bike/exercise_bike_device.hpp"
+#include "input/exercise_bike/exercise_bike_manager.hpp"
 #include "input/input_manager.hpp"
 #include "input/keyboard_device.hpp"
 #include "input/wiimote_manager.hpp"
@@ -529,6 +531,13 @@ void setupRaceStart()
         // However, the compiler doesn't like it so it has to be manually casted in
         device = (InputDevice *) input_manager->getDeviceManager()->getGamePad(UserConfigParams::m_default_gamepad);
     }
+    else if (exercise_bike_manager && exercise_bike_manager->isConnected() &&
+             exercise_bike_manager->getDevice())
+    {
+        device = exercise_bike_manager->getDevice();
+        Log::info("main", "Selected connected exercise bike '%s' as primary input device.",
+                  device->getName().c_str());
+    }
     // If no config requested or if the requested config doesn't exist
     if (device == NULL)
     {
@@ -541,7 +550,7 @@ void setupRaceStart()
     }
 
     // In case the requested config was disabled, enable it.
-    if (!device->getConfiguration()->isEnabled())
+    if (device->getConfiguration() && !device->getConfiguration()->isEnabled())
         device->getConfiguration()->setEnabled(true);
 
     // Create player and associate player with device
@@ -566,6 +575,14 @@ void setupRaceStart()
     // ASSIGN should make sure that only input from assigned devices
     // is read.
     input_manager->getDeviceManager()->setAssignMode(ASSIGN);
+    // In single-player quickstart, also set m_single_player so Escape / Fire /
+    // manual steering override on keyboard still work when the primary device
+    // is an exercise bike or gamepad.
+    if (StateManager::get()->activePlayerCount() == 1)
+    {
+        input_manager->getDeviceManager()->setSinglePlayer(
+            StateManager::get()->getActivePlayer(0));
+    }
 }   // setupRaceStart
 
 // ----------------------------------------------------------------------------
@@ -741,6 +758,13 @@ void cmdLineHelp()
 #ifdef ENABLE_WIIUSE
     "       --wii               Enable usage of Wii Remotes.\n"
 #endif
+    "       --exercise-bike     Auto-connect to a Bluetooth FTMS exercise bike.\n"
+    "       --bike-device=s     Preferred Bluetooth bike name or address filter.\n"
+    "       --bike-norm-power=w Power in Watts for 100%% normal speed (default 200).\n"
+    "       --bike-max-power=w  Power in Watts for 200%% max speed (default 600).\n"
+    "       --bike-no-auto-steer Disable automatic steering for exercise bike.\n"
+    "       --bike-no-incline   Disable FTMS incline resistance and slope gravity.\n"
+    "       --bike-sim-power=w  Simulate an FTMS exercise bike at w Watts (no BLE).\n"
 #if defined(__linux__) || defined(__FreeBSD__)
     "\n"
     "Environment variables:\n"
@@ -772,6 +796,7 @@ void cmdDebugHelp()
     "       --gamepad-debug             Enable verbose logging of gamepad button presses.\n"
     "       --keyboard-debug            Enable verbose logging of keyboard key presses.\n"
     "       --wiimote-debug             Enable verbose logging of Wii Remote button presses.\n"
+    "       --bike-debug                Enable verbose logging of FTMS exercise bike telemetry.\n"
     "       --tutorial-debug            Enable verbose logging of the tutorial mode.\n"
     "       --track-debug               Enable displaying the driveline in tracks.\n"
     "       --check-debug               Enable displaying the checklines in tracks.\n"
@@ -1130,6 +1155,8 @@ int handleCmdLine(bool has_server_config, bool has_parent_process)
         UserConfigParams::m_keyboard_debug = true;
     if (CommandLine::has("--wiimote-debug"))
         UserConfigParams::m_wiimote_debug = true;
+    if (CommandLine::has("--bike-debug"))
+        UserConfigParams::m_exercise_bike_debug = true;
     if(CommandLine::has("--tutorial-debug"))
             UserConfigParams::m_tutorial_debug = true;
     if(CommandLine::has( "--track-debug",&n))
@@ -1882,6 +1909,23 @@ int handleCmdLine(bool has_server_config, bool has_parent_process)
     if(CommandLine::has("--wii"))
         WiimoteManager::enable();
 #endif
+    if (CommandLine::has("--exercise-bike"))
+        ExerciseBikeManager::enableAutoConnect();
+    if (CommandLine::has("--bike-device", &s))
+        UserConfigParams::m_exercise_bike_device = s;
+    {
+        float bike_val = 0.0f;
+        if (CommandLine::has("--bike-norm-power", &bike_val) && bike_val > 0.0f)
+            UserConfigParams::m_exercise_bike_norm_power = bike_val;
+        if (CommandLine::has("--bike-max-power", &bike_val) && bike_val > 0.0f)
+            UserConfigParams::m_exercise_bike_max_power = bike_val;
+        if (CommandLine::has("--bike-sim-power", &bike_val) && bike_val >= 0.0f)
+            UserConfigParams::m_exercise_bike_sim_power = bike_val;
+    }
+    if (CommandLine::has("--bike-no-auto-steer"))
+        UserConfigParams::m_exercise_bike_auto_steer = false;
+    if (CommandLine::has("--bike-no-incline"))
+        UserConfigParams::m_exercise_bike_incline_enabled = false;
 
 #ifdef __APPLE__
     // on OS X, sometimes the Finder will pass a -psn* something parameter
@@ -1951,6 +1995,7 @@ void clearGlobalVariables()
 #ifdef ENABLE_WIIUSE
     wiimote_manager = NULL;
 #endif
+    exercise_bike_manager = NULL;
     World::clear();
     GUIEngine::resetGlobalVariables();
 }   // clearGlobalVariables
@@ -2388,6 +2433,7 @@ int main(int argc, char *argv[])
 #ifdef ENABLE_WIIUSE
         wiimote_manager = new WiimoteManager();
 #endif
+        exercise_bike_manager = new ExerciseBikeManager();
 
         GUIEngine::reserveLoadingIcons(1);
         int parent_pid;
@@ -2457,6 +2503,11 @@ int main(int argc, char *argv[])
         {
             runUnitTests();
             exit(0);
+        }
+
+        if (exercise_bike_manager)
+        {
+            exercise_bike_manager->configureFromCommandLine();
         }
 
 #ifndef SERVER_ONLY
@@ -2686,6 +2737,11 @@ int main(int argc, char *argv[])
     if(wiimote_manager)
         delete wiimote_manager;
 #endif
+    if (exercise_bike_manager)
+    {
+        delete exercise_bike_manager;
+        exercise_bike_manager = NULL;
+    }
 
     // If the window was closed in the middle of a race, remove players,
     // so we don't crash later when StateManager tries to access input devices.
@@ -2941,6 +2997,9 @@ void runUnitTests()
 
     Log::info("UnitTest", "RewindQueue");
     RewindQueue::unitTesting();
+
+    Log::info("UnitTest", "ExerciseBike");
+    ExerciseBikeManager::unitTesting();
 
     Log::info("UnitTest", "=====================");
     Log::info("UnitTest", "Testing successful   ");

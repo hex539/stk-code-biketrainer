@@ -507,6 +507,18 @@ void Kart::setSlowdown(unsigned int category, float max_speed_fraction,
 }   // setSlowdown
 
 // -----------------------------------------------------------------------------
+void Kart::setExerciseBikeSpeed(float target_speed, float add_engine_force)
+{
+    m_max_speed->setExerciseBikeSpeed(target_speed, add_engine_force);
+}   // setExerciseBikeSpeed
+
+// -----------------------------------------------------------------------------
+void Kart::clearExerciseBikeSpeed()
+{
+    m_max_speed->clearExerciseBikeSpeed();
+}   // clearExerciseBikeSpeed
+
+// -----------------------------------------------------------------------------
 float Kart::getCurrentMaxSpeed() const
 {
     return m_max_speed->getCurrentMaxSpeed();

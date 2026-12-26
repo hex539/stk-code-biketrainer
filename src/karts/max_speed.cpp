@@ -56,6 +56,9 @@ MaxSpeed::MaxSpeed(AbstractKart *kart)
     m_add_engine_force  = 0;
     // This can be used if command line option -N is used
     m_current_max_speed = 0;
+    m_exercise_bike_active       = false;
+    m_exercise_bike_target_speed = 0.0f;
+    m_exercise_bike_engine_force = 0.0f;
 }   // MaxSpeed
 
 // ----------------------------------------------------------------------------
@@ -67,6 +70,9 @@ void MaxSpeed::reset()
 {
     m_current_max_speed = m_kart->getKartProperties()->getEngineMaxSpeed();
     m_min_speed         = -1.0f;
+    m_exercise_bike_active       = false;
+    m_exercise_bike_target_speed = 0.0f;
+    m_exercise_bike_engine_force = 0.0f;
 
     for(unsigned int i=MS_DECREASE_MIN; i<MS_DECREASE_MAX; i++)
     {
@@ -412,8 +418,10 @@ void MaxSpeed::update(int ticks)
                                    slowdown.getSlowdownFraction());
     }
 
-    m_add_engine_force  = 0;
-    m_current_max_speed = m_kart->getKartProperties()->getEngineMaxSpeed();
+    m_add_engine_force  = m_exercise_bike_active ? m_exercise_bike_engine_force : 0.0f;
+    m_current_max_speed = m_exercise_bike_active
+        ? m_exercise_bike_target_speed
+        : m_kart->getKartProperties()->getEngineMaxSpeed();
 
     // Then add the speed increase from each category
     // ----------------------------------------------

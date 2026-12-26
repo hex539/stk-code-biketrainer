@@ -24,6 +24,7 @@
 #include "guiengine/widget.hpp"
 #include "guiengine/widgets/button_widget.hpp"
 #include "input/device_manager.hpp"
+#include "input/exercise_bike/exercise_bike_manager.hpp"
 #include "input/input_manager.hpp"
 #include "input/wiimote_manager.hpp"
 #include "states_screens/dialogs/message_dialog.hpp"
@@ -82,6 +83,23 @@ AddDeviceDialog::AddDeviceDialog() : ModalDialog(0.90f, 0.80f)
     }
 #endif  // ENABLE_WIIUSE
 
+    if (exercise_bike_manager)
+    {
+        ButtonWidget* widget = new ButtonWidget();
+        widget->m_properties[PROP_ID] = "addexercisebike";
+
+        //I18N: In the 'add new input device' dialog
+        widget->setText( _("Connect Exercise Bike (FTMS)") );
+
+        widget->m_x = 0;
+        widget->m_y = 0;
+        widget->m_w = 1;
+        widget->m_h = 1;
+        widget->setParent(m_irrlicht_window);
+        m_widgets.push_back(widget);
+        widget->add();
+    }
+
     {
         ButtonWidget* widget = new ButtonWidget();
         widget->m_properties[PROP_ID] = "addkeyboard";
@@ -123,11 +141,7 @@ void AddDeviceDialog::configDialog()
     const int textHeight = GUIEngine::getFontHeight();
     const int buttonHeight = textHeight + 10;
 
-#ifdef ENABLE_WIIUSE
-    const int nbButtons = 3;
-#else
-    const int nbButtons = 2;
-#endif
+    const int nbButtons = (int)m_widgets.size();
 
     const int y_bottom = m_area.getHeight() - nbButtons*(buttonHeight + 10) - 10;
     const int y_stride = buttonHeight+10;
@@ -136,38 +150,7 @@ void AddDeviceDialog::configDialog()
     core::rect<s32> text_area( 15, 15, m_area.getWidth()-15, y_bottom-15 );
     m_text->setRelativePosition(text_area);
 
-    auto itr = m_widgets.begin();
-#ifdef ENABLE_WIIUSE
-    {
-        Widget* widget = *itr;
-
-        const int textWidth =
-            font->getDimension( widget->getText().c_str() ).Width + 40;
-
-        widget->m_x = m_area.getWidth()/2 - textWidth/2;
-        widget->m_y = cur_y;
-        widget->m_w = textWidth;
-        widget->m_h = buttonHeight;
-        widget->resize();
-        itr++;
-        cur_y += y_stride;
-    }
-#endif  // ENABLE_WIIUSE
-
-    {
-        Widget* widget = *itr;
-
-        const int textWidth =
-            font->getDimension( widget->getText().c_str() ).Width + 40;
-
-        widget->m_x = m_area.getWidth()/2 - textWidth/2;
-        widget->m_y = cur_y;
-        widget->m_w = textWidth;
-        widget->m_h = buttonHeight;
-        widget->resize();
-        itr++;
-        cur_y += y_stride;
-    }
+    for (auto itr = m_widgets.begin(); itr != m_widgets.end(); ++itr)
     {
         Widget* widget = *itr;
 
@@ -214,6 +197,13 @@ GUIEngine::EventPropagation AddDeviceDialog::processEvent
         return GUIEngine::EVENT_BLOCK;
     }
 #endif
+    else if (eventSource == "addexercisebike")
+    {
+        GUIEngine::ModalDialog::dismiss();
+        if (exercise_bike_manager)
+            exercise_bike_manager->askUserToConnectBike();
+        return GUIEngine::EVENT_BLOCK;
+    }
 
     return GUIEngine::EVENT_LET;
 }   // processEvent

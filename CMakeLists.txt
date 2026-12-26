@@ -44,6 +44,8 @@ CMAKE_DEPENDENT_OPTION(USE_SYSTEM_SQUISH "Use system Squish library instead of t
     "NOT SERVER_ONLY" OFF)
 CMAKE_DEPENDENT_OPTION(USE_WIIUSE "Support for wiimote input devices" ON
     "NOT SERVER_ONLY;NOT CYGWIN;NOT USE_SWITCH;NOT MSVC" OFF)
+CMAKE_DEPENDENT_OPTION(USE_EXERCISE_BIKE "Support for Bluetooth FTMS exercise bikes (via btleplug)" ON
+    "NOT SERVER_ONLY;NOT CYGWIN;NOT USE_SWITCH" OFF)
 CMAKE_DEPENDENT_OPTION(USE_DNS_C "Build bundled dns resolver" OFF "NOT CYGWIN;NOT USE_SWITCH" ON)
 CMAKE_DEPENDENT_OPTION(USE_MOJOAL "Use bundled MojoAL instead of system OpenAL" OFF "NOT APPLE" ON)
 CMAKE_DEPENDENT_OPTION(HAVE_OPUS "Enable Opus audio codec support (requires libopusfile)" OFF
@@ -873,6 +875,58 @@ if(USE_WIIUSE)
     endif()
     add_definitions(-DENABLE_WIIUSE)
 
+endif()
+
+# Exercise Bike (btleplug Rust C-FFI)
+# -----------------------------------
+if(USE_EXERCISE_BIKE)
+    find_program(CARGO_EXECUTABLE cargo)
+    set(BTLEPLUG_DEPS_OK TRUE)
+    if(UNIX AND NOT APPLE)
+        include(FindPkgConfig)
+        pkg_check_modules(DBUS QUIET dbus-1)
+        if(NOT DBUS_FOUND)
+            set(BTLEPLUG_DEPS_OK FALSE)
+            message(WARNING "dbus-1 development package (libdbus-1-dev) not found: BLE bike scanning disabled.")
+        endif()
+    endif()
+
+    if(CARGO_EXECUTABLE AND BTLEPLUG_DEPS_OK)
+        set(BTLEPLUG_CRATE_DIR "${PROJECT_SOURCE_DIR}/lib/btleplug_ftms")
+        set(BTLEPLUG_TARGET_DIR "${CMAKE_BINARY_DIR}/btleplug_ftms_target")
+        if(MSVC)
+            set(BTLEPLUG_STATIC_LIB "${BTLEPLUG_TARGET_DIR}/release/btleplug_ftms.lib")
+        else()
+            set(BTLEPLUG_STATIC_LIB "${BTLEPLUG_TARGET_DIR}/release/libbtleplug_ftms.a")
+        endif()
+
+        add_custom_command(
+            OUTPUT "${BTLEPLUG_STATIC_LIB}"
+            COMMAND "${CARGO_EXECUTABLE}" build --release
+                    --manifest-path "${BTLEPLUG_CRATE_DIR}/Cargo.toml"
+                    --target-dir "${BTLEPLUG_TARGET_DIR}"
+            DEPENDS "${BTLEPLUG_CRATE_DIR}/Cargo.toml"
+                    "${BTLEPLUG_CRATE_DIR}/src/lib.rs"
+            COMMENT "Building btleplug_ftms Rust BLE static library..."
+        )
+        add_custom_target(btleplug_ftms_build DEPENDS "${BTLEPLUG_STATIC_LIB}")
+        add_dependencies(supertuxkart btleplug_ftms_build)
+
+        target_include_directories(supertuxkart PRIVATE "${BTLEPLUG_CRATE_DIR}/include")
+        target_compile_definitions(supertuxkart PRIVATE ENABLE_EXERCISE_BIKE_BTLEPLUG)
+        target_link_libraries(supertuxkart "${BTLEPLUG_STATIC_LIB}")
+
+        if(APPLE)
+            target_link_libraries(supertuxkart "-framework CoreBluetooth" "-framework Foundation")
+        elseif(WIN32)
+            target_link_libraries(supertuxkart ws2_32 userenv bcrypt ntdll advapi32 ole32 oleaut32 runtimeobject)
+        elseif(UNIX)
+            target_link_libraries(supertuxkart ${DBUS_LIBRARIES} pthread dl)
+        endif()
+        message(STATUS "btleplug enabled via Cargo (${CARGO_EXECUTABLE}): Bluetooth FTMS exercise bike support active.")
+    elseif(NOT CARGO_EXECUTABLE)
+        message(WARNING "Rust 'cargo' not found: BLE bike scanning disabled (--bike-sim-power remains available). Install rustc & cargo to enable btleplug.")
+    endif()
 endif()
 
 if(MSVC OR MINGW)

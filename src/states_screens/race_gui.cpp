@@ -22,6 +22,7 @@
 using namespace irr;
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 #include "challenges/story_mode_timer.hpp"
@@ -40,6 +41,8 @@ using namespace irr;
 #include "guiengine/engine.hpp"
 #include "guiengine/modaldialog.hpp"
 #include "guiengine/scalable_font.hpp"
+#include "input/exercise_bike/exercise_bike_device.hpp"
+#include "input/exercise_bike/exercise_bike_manager.hpp"
 #include "io/file_manager.hpp"
 #include "items/powerup_manager.hpp"
 #include "items/projectile_manager.hpp"
@@ -1044,6 +1047,37 @@ void RaceGUI::drawSpeedEnergyRank(const AbstractKart* kart,
 
     drawRank(kart, offset, min_ratio, meter_width, meter_height, dt);
 
+    if (ExerciseBikeDevice* bike = exercise_bike_manager
+            ? exercise_bike_manager->getActiveDeviceForKart(kart)
+            : NULL)
+    {
+        const int watts = static_cast<int>(bike->getCurrentPowerWatts() + 0.5f);
+        const float cadence = bike->getCurrentCadenceRPM();
+        const int grade = static_cast<int>(std::lround(bike->getCurrentGradePercent()));
+        core::stringw bike_str = (cadence >= 0.0f)
+            ? StringUtils::insertValues(L"%i W  |  %i RPM", watts,
+                                        static_cast<int>(cadence + 0.5f))
+            : StringUtils::insertValues(L"%i W", watts);
+        if (bike->isInclineEnabled())
+        {
+            bike_str += (grade > 0)
+                ? (StringUtils::insertValues(L"  |  +%i", grade) + L"%")
+                : (StringUtils::insertValues(L"  |  %i", grade) + L"%");
+        }
+        if (gui::ScalableFont* font = GUIEngine::getSmallFont())
+        {
+            core::dimension2du dim = font->getDimension(bike_str.c_str());
+            core::recti text_pos(
+                (int)(offset.X + meter_width / 2 - dim.Width / 2),
+                (int)(offset.Y - meter_height - dim.Height - 6),
+                (int)(offset.X + meter_width / 2 + dim.Width / 2 + 4),
+                (int)(offset.Y - meter_height - 2));
+            font->setBlackBorder(true);
+            font->draw(bike_str.c_str(), text_pos,
+                       video::SColor(255, 180, 255, 180));
+            font->setBlackBorder(false);
+        }
+    }
 
     if(speed <=0) return;  // Nothing to do if speed is negative.
 

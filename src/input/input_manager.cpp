@@ -29,6 +29,7 @@
 #include "guiengine/screen.hpp"
 #include "guiengine/screen_keyboard.hpp"
 #include "input/device_manager.hpp"
+#include "input/exercise_bike/exercise_bike_manager.hpp"
 #include "input/gamepad_device.hpp"
 #include "input/input.hpp"
 #include "input/keyboard_device.hpp"
@@ -248,6 +249,8 @@ void InputManager::update(float dt)
     if (wiimote_manager)
         wiimote_manager->update();
 #endif
+    if (exercise_bike_manager)
+        exercise_bike_manager->update(dt);
 #ifdef __SWITCH__
     hidSetNpadJoyHoldType(HidNpadJoyHoldType_Horizontal);
 #endif

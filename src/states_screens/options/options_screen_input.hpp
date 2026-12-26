@@ -36,6 +36,7 @@ struct Input;
 class OptionsScreenInput : public GUIEngine::Screen, public GUIEngine::ScreenSingleton<OptionsScreenInput>
 {
     size_t m_gamepad_count;
+    bool   m_exercise_bike_connected;
     OptionsScreenInput();
 
     void updateInputButtons(DeviceConfig* config);

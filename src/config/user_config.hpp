@@ -774,6 +774,35 @@ namespace UserConfigParams
         PARAM_DEFAULT(IntUserConfigParam(30, "record_fps",
         &m_recording_group, "Specify the fps of recording video"));
 
+    // ---- Exercise Bike (Bluetooth FTMS)
+    PARAM_PREFIX GroupUserConfigParam       m_exercise_bike_group
+        PARAM_DEFAULT(GroupUserConfigParam("ExerciseBike",
+                            "Bluetooth FTMS Exercise Bike Settings"));
+
+    PARAM_PREFIX BoolUserConfigParam        m_exercise_bike_enabled
+        PARAM_DEFAULT(BoolUserConfigParam(false, "exercise_bike_enabled",
+        &m_exercise_bike_group, "Auto-connect to a Bluetooth FTMS exercise bike on startup."));
+
+    PARAM_PREFIX StringUserConfigParam      m_exercise_bike_device
+        PARAM_DEFAULT(StringUserConfigParam("", "exercise_bike_device",
+        &m_exercise_bike_group, "Optional preferred Bluetooth device name or address filter."));
+
+    PARAM_PREFIX FloatUserConfigParam       m_exercise_bike_norm_power
+        PARAM_DEFAULT(FloatUserConfigParam(200.0f, "exercise_bike_norm_power",
+        &m_exercise_bike_group, "Pedaling power in Watts corresponding to 100% normal in-game kart speed."));
+
+    PARAM_PREFIX FloatUserConfigParam       m_exercise_bike_max_power
+        PARAM_DEFAULT(FloatUserConfigParam(600.0f, "exercise_bike_max_power",
+        &m_exercise_bike_group, "Pedaling power in Watts corresponding to 200% maximum exercise bike speed."));
+
+    PARAM_PREFIX BoolUserConfigParam        m_exercise_bike_auto_steer
+        PARAM_DEFAULT(BoolUserConfigParam(true, "exercise_bike_auto_steer",
+        &m_exercise_bike_group, "Enable automatic driveline steering when using an exercise bike."));
+
+    PARAM_PREFIX BoolUserConfigParam        m_exercise_bike_incline_enabled
+        PARAM_DEFAULT(BoolUserConfigParam(true, "exercise_bike_incline_enabled",
+        &m_exercise_bike_group, "Adjust bike resistance on track inclines via FTMS 0x2AD9 and apply relaxed slope gravity."));
+
     // ---- Debug - not saved to config file
     /** If high scores will not be saved. For repeated testing on tracks. */
     PARAM_PREFIX bool m_no_high_scores PARAM_DEFAULT(false);
@@ -789,6 +818,12 @@ namespace UserConfigParams
 
     /** Wiimote debugging. */
     PARAM_PREFIX bool m_wiimote_debug PARAM_DEFAULT( false );
+
+    /** Exercise bike FTMS telemetry debugging. */
+    PARAM_PREFIX bool m_exercise_bike_debug PARAM_DEFAULT( false );
+
+    /** Simulated exercise bike power in Watts when >= 0 (uses MockExerciseBikeBackend). */
+    PARAM_PREFIX float m_exercise_bike_sim_power PARAM_DEFAULT( -1.0f );
 
     /** Debug gamepads by visualising their values. */
     PARAM_PREFIX bool m_gamepad_visualisation PARAM_DEFAULT( false );

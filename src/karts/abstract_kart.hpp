@@ -368,6 +368,14 @@ public:
     virtual void setSlowdown(unsigned int category, float max_speed_fraction,
                              int fade_in_time) = 0;
     // ------------------------------------------------------------------------
+    /** Overrides base maximum speed when controlled by a Bluetooth FTMS
+     *  exercise bike. Default no-op for non-physical karts (e.g. GhostKart). */
+    virtual void setExerciseBikeSpeed(float target_speed,
+                                      float add_engine_force) {}
+    // ------------------------------------------------------------------------
+    /** Clears any active exercise bike base speed override. */
+    virtual void clearExerciseBikeSpeed() {}
+    // ------------------------------------------------------------------------
     /** Returns the remaining collected energy. */
     virtual float getEnergy() const = 0;
     // ------------------------------------------------------------------------

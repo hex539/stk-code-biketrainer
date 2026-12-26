@@ -366,6 +366,11 @@ public:
     virtual void   setSlowdown(unsigned int category, float max_speed_fraction,
                                int fade_in_time) OVERRIDE;
     // ----------------------------------------------------------------------------------------
+    virtual void   setExerciseBikeSpeed(float target_speed,
+                                        float add_engine_force) OVERRIDE;
+    // ----------------------------------------------------------------------------------------
+    virtual void   clearExerciseBikeSpeed() OVERRIDE;
+    // ----------------------------------------------------------------------------------------
     virtual int   getSpeedIncreaseTicksLeft(unsigned int category) const OVERRIDE;
     // ----------------------------------------------------------------------------------------
     virtual float  getSpeed() const OVERRIDE { return m_speed; }

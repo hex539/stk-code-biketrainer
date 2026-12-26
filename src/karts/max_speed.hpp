@@ -65,6 +65,11 @@ private:
     /** If >0 then the minimum speed a kart should have (used for zippers). */
     float m_min_speed;
 
+    /** Exercise bike speed override (replaces base engine max speed when active). */
+    bool  m_exercise_bike_active;
+    float m_exercise_bike_target_speed;
+    float m_exercise_bike_engine_force;
+
     // ------------------------------------------------------------------------
     /** An internal class to store and handle speed increase related data. */
     class SpeedIncrease
@@ -207,6 +212,22 @@ public:
      *  reach the other end. If set to a negative number, it will have
      *  no effect. */
     void setMinSpeed(float s) { m_min_speed = s; }
+    // ------------------------------------------------------------------------
+    /** Overrides base maximum speed for an exercise bike driven kart. */
+    void setExerciseBikeSpeed(float target_speed, float add_engine_force)
+    {
+        m_exercise_bike_active       = true;
+        m_exercise_bike_target_speed = target_speed;
+        m_exercise_bike_engine_force = add_engine_force;
+    }
+    // ------------------------------------------------------------------------
+    /** Clears any exercise bike speed override. */
+    void clearExerciseBikeSpeed()
+    {
+        m_exercise_bike_active       = false;
+        m_exercise_bike_target_speed = 0.0f;
+        m_exercise_bike_engine_force = 0.0f;
+    }
     // ------------------------------------------------------------------------
     /** Returns the current maximum speed for this kart. */
     float getCurrentMaxSpeed() const { return m_current_max_speed; }

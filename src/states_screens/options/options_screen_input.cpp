@@ -24,11 +24,15 @@
 #include "guiengine/CGUISpriteBank.hpp"
 #include "guiengine/widgets/list_widget.hpp"
 #include "input/device_manager.hpp"
+#include "input/exercise_bike/exercise_bike_device.hpp"
+#include "input/exercise_bike/exercise_bike_manager.hpp"
 #include "input/gamepad_device.hpp"
 #include "input/input_manager.hpp"
 #include "states_screens/dialogs/add_device_dialog.hpp"
+#include "states_screens/dialogs/message_dialog.hpp"
 #include "states_screens/dialogs/multitouch_settings_dialog.hpp"
 #include "states_screens/options/options_screen_device.hpp"
+#include "utils/string_utils.hpp"
 
 #include <IrrlichtDevice.h>
 
@@ -60,6 +64,7 @@ void OptionsScreenInput::loadedFromFile()
     m_icon_bank->setScale(1.0f / 72.0f);
     m_icon_bank->setTargetIconSize(128, 128);
     m_gamepad_count = 0;
+    m_exercise_bike_connected = false;
 }   // loadFromFile
 
 // -----------------------------------------------------------------------------
@@ -149,6 +154,16 @@ void OptionsScreenInput::buildDeviceList()
     {
         devices->addItem("touch_device", (core::stringw("   ") +
                                                 _("Touch Device")).c_str(), 4);
+    }
+
+    m_exercise_bike_connected =
+        (exercise_bike_manager != NULL && exercise_bike_manager->isConnected());
+    if (m_exercise_bike_connected && exercise_bike_manager->getDevice())
+    {
+        core::stringw label = core::stringw("   ") +
+            StringUtils::utf8ToWide(exercise_bike_manager->getDevice()->getName()) +
+            L" (FTMS)";
+        devices->addItem("exercise_bike", label, 2);
     }
 }   // buildDeviceList
 
@@ -284,6 +299,27 @@ void OptionsScreenInput::eventCallback(Widget* widget, const std::string& name, 
         {
             new MultitouchSettingsDialog(0.8f, 0.9f);
         }
+        else if (selection == "exercise_bike")
+        {
+            if (exercise_bike_manager && exercise_bike_manager->getDevice())
+            {
+                ExerciseBikeDevice* bike = exercise_bike_manager->getDevice();
+                ExerciseBikeTelemetry tel = bike->getTelemetrySnapshot();
+                core::stringw info = StringUtils::insertValues(
+                    _("Exercise Bike: %s\nStatus: %s\nPower: %i W | Cadence: %i RPM\n"
+                      "100 percent speed at %i W | 200 percent cap at %i W\n"
+                      "Auto-steer: %s | Incline: %s"),
+                    StringUtils::utf8ToWide(bike->getName()),
+                    exercise_bike_manager->isConnected() ? _("Connected") : _("Disconnected"),
+                    static_cast<int>(tel.getEffectivePowerWatts() + 0.5f),
+                    static_cast<int>(tel.cadence_rpm.value_or(0.0f) + 0.5f),
+                    static_cast<int>((float)UserConfigParams::m_exercise_bike_norm_power + 0.5f),
+                    static_cast<int>((float)UserConfigParams::m_exercise_bike_max_power + 0.5f),
+                    (bool)UserConfigParams::m_exercise_bike_auto_steer ? _("On") : _("Off"),
+                    (bool)UserConfigParams::m_exercise_bike_incline_enabled ? _("On") : _("Off"));
+                new MessageDialog(info);
+            }
+        }
         else
         {
             Log::error("OptionsScreenInput", "Cannot read internal input device ID: %s", selection.c_str());
@@ -343,7 +379,10 @@ void OptionsScreenInput::onUpdate(float dt)
     // This allow the list to be scrolled (keyboard config can only be add or
     // remove in new screen
     size_t gamepad_count = input_manager->getGamepadCount();
-    if (gamepad_count != m_gamepad_count)
+    bool bike_connected =
+        (exercise_bike_manager != NULL && exercise_bike_manager->isConnected());
+    if (gamepad_count != m_gamepad_count ||
+        bike_connected != m_exercise_bike_connected)
         rebuildDeviceList();
 
     std::map<std::string, float>::iterator it;

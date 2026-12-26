@@ -52,6 +52,8 @@
 #include "utils/translation.hpp"
 
 #include "input/device_manager.hpp"
+#include "input/exercise_bike/exercise_bike_device.hpp"
+#include "input/exercise_bike/exercise_bike_manager.hpp"
 #include "input/gamepad_device.hpp"
 #include "input/sdl_controller.hpp"
 
@@ -101,6 +103,10 @@ LocalPlayerController::LocalPlayerController(AbstractKart *kart,
  */
 LocalPlayerController::~LocalPlayerController()
 {
+    if (m_kart)
+        m_kart->clearExerciseBikeSpeed();
+    if (exercise_bike_manager)
+        exercise_bike_manager->setSimulatedGrade(0.0f);
     m_wee_sound->deleteSFX();
 }   // ~LocalPlayerController
 
@@ -139,6 +145,16 @@ void LocalPlayerController::reset()
     m_last_crash = 0;
     m_sound_schedule = false;
     m_has_started = false;
+    if (ExerciseBikeDevice* bike = exercise_bike_manager
+            ? exercise_bike_manager->getActiveDeviceForPlayer(m_player)
+            : NULL)
+    {
+        bike->resetForRace(m_kart);
+    }
+    else if (m_kart)
+    {
+        m_kart->clearExerciseBikeSpeed();
+    }
 }   // reset
 
 // ----------------------------------------------------------------------------
@@ -225,6 +241,19 @@ bool LocalPlayerController::action(PlayerAction action, int value,
  */
 void LocalPlayerController::steer(int ticks, int steer_val)
 {
+    // When an exercise bike's auto-steering is actively driving this kart and
+    // no manual left/right input is held, do not let PlayerController::steer
+    // decay m_controls->getSteer() back toward 0 every physics tick.
+    if (steer_val == 0 && exercise_bike_manager)
+    {
+        if (ExerciseBikeDevice* bike =
+                exercise_bike_manager->getActiveDeviceForPlayer(m_player))
+        {
+            if (bike->isAutoSteerActiveForCurrentMode())
+                return;
+        }
+    }
+
     RaceGUIBase* gui_base = World::getWorld()->getRaceGUI();
     if (gui_base && UserConfigParams::m_gamepad_debug)
     {
@@ -255,6 +284,18 @@ void LocalPlayerController::update(int ticks)
     }
 
     PlayerController::update(ticks);
+
+    if (ExerciseBikeDevice* bike = exercise_bike_manager
+            ? exercise_bike_manager->getActiveDeviceForPlayer(m_player)
+            : NULL)
+    {
+        const bool has_manual_steer = (m_steer_val != 0);
+        bike->updateKart(m_kart, m_controls, ticks, has_manual_steer);
+    }
+    else
+    {
+        m_kart->clearExerciseBikeSpeed();
+    }
 
     // look backward when the player requests or
     // if automatic reverse camera is active
@@ -371,6 +412,10 @@ void LocalPlayerController::setPosition(int p)
  d*/
 void LocalPlayerController::finishedRace(float time)
 {
+    if (m_kart)
+        m_kart->clearExerciseBikeSpeed();
+    if (exercise_bike_manager)
+        exercise_bike_manager->setSimulatedGrade(0.0f);
     // This will implicitly trigger setting the first end camera to be active
     if (!GUIEngine::isNoGraphics())
         Camera::changeCamera(m_camera_index, Camera::CM_TYPE_END);
